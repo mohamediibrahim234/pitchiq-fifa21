@@ -1,0 +1,10 @@
+# Render Blueprint - runs the FastAPI server (Dockerfile) on Render's free plan.
+# One-click: https://render.com/deploy?repo=https://github.com/mohamediibrahim234/pitchiq-fifa21
+services:
+  - type: web
+    name: pitchiq-fifa21
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
