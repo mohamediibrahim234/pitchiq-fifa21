@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PitchIQ · FIFA 21 Team Rating Predictor</title>
+  <meta name="description" content="Predict a club's FIFA 21 Overall rating from its squad stats, with a live 3D stadium." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <header class="nav">
+    <div class="brand"><span class="logo">⚽</span> Pitch<b>IQ</b></div>
+    <div class="pills" id="pills">
+      <span class="pill">Loading model…</span>
+    </div>
+    <a class="nav-link" href="/docs" target="_blank" rel="noopener">API docs ↗</a>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <p class="eyebrow">FIFA 21 · 731 clubs & national teams · 52 leagues</p>
+      <h1>How good is <span class="grad">your squad?</span></h1>
+      <p class="lead">Build a team or load a real one. A machine-learning model trained on every FIFA 21 team
+        predicts its <b>Overall</b> rating, places it in the world ranking and finds the clubs that play like it.</p>
+    </section>
+
+    <section class="grid">
+      <!-- ============ builder ============ -->
+      <form class="panel builder" id="form" autocomplete="off">
+        <div class="panel-head">
+          <h2>Squad builder</h2>
+          <button type="button" class="ghost" id="randomBtn" title="Random real team">🎲 Random</button>
+        </div>
+
+        <label class="search">
+          <span>Load a real team</span>
+          <input id="teamSearch" list="teamList" placeholder="e.g. Liverpool, Ajax, Brazil…" />
+          <datalist id="teamList"></datalist>
+        </label>
+
+        <div class="group-title">Department ratings</div>
+        <div class="slider" data-key="Attack"><label>Attack <output></output></label><input type="range" min="40" max="99" step="1" /></div>
+        <div class="slider" data-key="Midfield"><label>Midfield <output></output></label><input type="range" min="40" max="99" step="1" /></div>
+        <div class="slider" data-key="Defence"><label>Defence <output></output></label><input type="range" min="40" max="99" step="1" /></div>
+
+        <div class="group-title">Club profile</div>
+        <div class="slider" data-key="TransferBudget" data-scale="1000000"><label>Transfer budget <output></output></label><input type="range" min="0" max="200" step="0.5" /></div>
+        <div class="slider" data-key="DomesticPrestige"><label>Domestic prestige <output></output></label><input type="range" min="1" max="10" step="1" /></div>
+        <div class="slider" data-key="IntPrestige"><label>International prestige <output></output></label><input type="range" min="1" max="10" step="1" /></div>
+        <div class="slider" data-key="Players"><label>Squad size <output></output></label><input type="range" min="11" max="60" step="1" /></div>
+        <div class="slider" data-key="AllTeamAverageAge"><label>Average age <output></output></label><input type="range" min="17" max="35" step="0.1" /></div>
+      </form>
+
+      <!-- ============ result ============ -->
+      <section class="panel result" aria-live="polite">
+        <div class="card" id="card" data-tier="Gold">
+          <div class="card-top">
+            <div class="rating" id="rating">--</div>
+            <div class="pos">OVR</div>
+          </div>
+          <div class="card-name" id="cardName">Your squad</div>
+          <div class="card-tier" id="cardTier">—</div>
+          <div class="card-stats">
+            <div><b id="cATT">--</b><span>ATT</span></div>
+            <div><b id="cMID">--</b><span>MID</span></div>
+            <div><b id="cDEF">--</b><span>DEF</span></div>
+          </div>
+        </div>
+
+        <div class="kpis">
+          <div class="kpi"><span>World rank</span><b id="rank">—</b><small>of 731 teams</small></div>
+          <div class="kpi"><span>Better than</span><b id="pct">—</b><small>of all teams</small></div>
+          <div class="kpi"><span>Exact model output</span><b id="raw">—</b><small id="modelName">model</small></div>
+        </div>
+
+        <div class="sub">
+          <h3>Plays like…</h3>
+          <ol class="similar" id="similar"></ol>
+        </div>
+
+        <div class="sub">
+          <h3>What moves the rating <small>(points vs an average team)</small></h3>
+          <div class="bars" id="contrib"></div>
+        </div>
+      </section>
+    </section>
+
+    <section class="grid two">
+      <div class="panel">
+        <h2>Model leaderboard</h2>
+        <p class="muted">5-fold cross-validated R² on the training split. The winner is refit on all teams.</p>
+        <div class="bars" id="leaderboard"></div>
+        <div class="metrics" id="metrics"></div>
+      </div>
+      <div class="panel">
+        <h2>Strongest leagues</h2>
+        <p class="muted">Average Overall rating per league in FIFA 21.</p>
+        <div class="bars" id="leagues"></div>
+      </div>
+    </section>
+
+    <section class="panel how">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li><b>Data</b> 731 FIFA 21 teams with attack, midfield, defence, budget, prestige, squad size and age.</li>
+        <li><b>Models</b> Ridge, SVR, Decision Tree, Random Forest and Gradient Boosting compared with 5-fold CV.</li>
+        <li><b>Serving</b> The best pipeline is saved with joblib and served by FastAPI at <code>/api/predict</code>.</li>
+        <li><b>This page</b> calls the API on every slider move and renders the result over a three.js stadium.</li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="foot">PitchIQ · built with scikit-learn, FastAPI & three.js · data: FIFA 21 team ratings</footer>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
